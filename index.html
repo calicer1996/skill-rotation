@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0d1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Fair, randomized skill and hobby rotation without timers or clutter." />
+  <title>Skill Rotation</title>
+
+  <!-- Dynamic Manifest & Apple Touch Icon injected via script on load -->
+  <link id="manifest-link" rel="manifest" href="" />
+  <link id="apple-icon-link" rel="apple-touch-icon" href="" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#0d1117',
+            surface: '#161b22',
+            surfaceHover: '#1f242c',
+            borderSubtle: '#30363d',
+            accent: '#2ea043',
+            accentHover: '#3fb950',
+            accentMuted: 'rgba(46, 160, 67, 0.15)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #0d1117;
+      color: #f0f6fc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior-y: none;
+    }
+
+    /* Smooth card transition on skill advance */
+    @keyframes skillEnter {
+      0% {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .animate-skill-enter {
+      animation: skillEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Custom scrollbar for modals */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-canvas text-[#f0f6fc] selection:bg-accent selection:text-white">
+
+  <!-- Top Navigation Bar -->
+  <header class="w-full max-w-2xl mx-auto px-5 pt-5 pb-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <!-- Custom SVG App Emblem -->
+      <div class="w-8 h-8 rounded-xl bg-accentMuted border border-accent/30 flex items-center justify-center text-accentHover shadow-sm">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+        </svg>
+      </div>
+      <span class="font-semibold tracking-tight text-sm sm:text-base text-gray-200">Skill Rotation</span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Install App Button (Triggers native prompt if available, or shows guide) -->
+      <button
+        id="install-btn"
+        type="button"
+        class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-accentMuted text-accentHover border border-accent/30 hover:bg-accent/25 transition-colors cursor-pointer"
+        title="Install App on Android or Desktop"
+      >
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        <span>Install</span>
+      </button>
+
+      <!-- Stats Button -->
+      <button
+        id="open-stats-btn"
+        type="button"
+        class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-surface hover:bg-surfaceHover text-gray-300 border border-borderSubtle transition-colors cursor-pointer flex items-center gap-1.5"
+      >
+        <svg class="w-3.5 h-3.5 text-accentHover" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
+        </svg>
+        <span>Stats</span>
+      </button>
+
+      <!-- Edit Skills Button -->
+      <button
+        id="open-edit-btn"
+        type="button"
+        class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-surface hover:bg-surfaceHover text-gray-300 border border-borderSubtle transition-colors cursor-pointer flex items-center gap-1.5"
+      >
+        <svg class="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+        </svg>
+        <span>Edit Skills</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Focused Workspace -->
+  <main class="flex-1 w-full max-w-xl mx-auto px-5 flex flex-col items-center justify-center my-auto py-6">
+    
+    <!-- Cycle & Progress Indicator Pill -->
+    <div class="w-full flex flex-col items-center mb-6">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-borderSubtle text-xs sm:text-sm font-medium text-gray-300 shadow-sm">
+        <span class="w-2 h-2 rounded-full bg-accentHover"></span>
+        <span id="progress-label">Skill 1 of 10 (Cycle 1)</span>
+      </div>
+
+      <!-- Subtle Linear Cycle Progress Bar -->
+      <div class="w-48 sm:w-64 h-1.5 bg-surface rounded-full overflow-hidden mt-3 border border-borderSubtle/60">
+        <div id="cycle-progress-bar" class="h-full bg-accent transition-all duration-300 ease-out rounded-full" style="width: 10%;"></div>
+      </div>
+    </div>
+
+    <!-- Active Skill Display Card -->
+    <section
+      id="skill-card"
+      class="w-full bg-surface border border-borderSubtle rounded-3xl p-8 sm:p-12 shadow-xl flex flex-col items-center text-center relative overflow-hidden"
+    >
+      <span class="text-[11px] uppercase tracking-[0.2em] text-gray-400 font-semibold mb-3">
+        Up Next
+      </span>
+
+      <h1
+        id="current-skill-name"
+        class="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-tight break-words max-w-full my-2"
+      >
+        Loading...
+      </h1>
+
+      <p id="skill-month-count" class="text-xs sm:text-sm text-gray-400 mt-3">
+        Completed 0 times this month
+      </p>
+    </section>
+
+    <!-- Primary & Secondary Action Controls -->
+    <div class="w-full mt-7 flex flex-col gap-3">
+      <!-- Primary Done Button -->
+      <button
+        id="done-btn"
+        type="button"
+        class="w-full py-4 sm:py-5 px-6 rounded-2xl bg-accent hover:bg-accentHover active:scale-[0.99] text-white font-semibold text-lg sm:text-xl shadow-lg shadow-accent/20 transition-all duration-150 cursor-pointer flex items-center justify-center gap-2.5"
+      >
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        <span>Done</span>
+      </button>
+
+      <!-- Secondary Actions Row -->
+      <div class="grid grid-cols-2 gap-3 mt-1">
+        <button
+          id="skip-btn"
+          type="button"
+          class="py-3.5 px-4 rounded-2xl bg-surface hover:bg-surfaceHover active:scale-[0.99] text-gray-300 hover:text-white border border-borderSubtle font-medium text-sm transition-all cursor-pointer flex items-center justify-center gap-2"
+        >
+          <svg class="w-4 h-4 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 4 15 12 5 20 5 4" />
+            <line x1="19" y1="5" x2="19" y2="19" />
+          </svg>
+          <span>Skip for today</span>
+        </button>
+
+        <button
+          id="open-reset-btn"
+          type="button"
+          class="py-3.5 px-4 rounded-2xl bg-surface hover:bg-surfaceHover active:scale-[0.99] text-gray-400 hover:text-gray-200 border border-borderSubtle font-medium text-sm transition-all cursor-pointer flex items-center justify-center gap-2"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span>Reset Cycle</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Subtle Toast Notification Banner -->
+    <div
+      id="toast-banner"
+      role="status"
+      aria-live="polite"
+      class="mt-5 min-h-[28px] flex items-center justify-center"
+    >
+      <span
+        id="toast-text"
+        class="opacity-0 transition-opacity duration-200 text-xs sm:text-sm font-medium px-3.5 py-1 rounded-full bg-surface border border-borderSubtle text-gray-300"
+      ></span>
+    </div>
+  </main>
+
+  <!-- Subtle Footer with Desktop Keyboard Hints -->
+  <footer class="w-full max-w-2xl mx-auto px-5 pb-5 pt-2 text-center">
+    <p class="hidden sm:block text-xs text-gray-500">
+      Shortcuts: <kbd class="px-1.5 py-0.5 rounded bg-surface border border-borderSubtle text-gray-400 font-mono text-[11px]">Space</kbd> or <kbd class="px-1.5 py-0.5 rounded bg-surface border border-borderSubtle text-gray-400 font-mono text-[11px]">Enter</kbd> for Done &middot; <kbd class="px-1.5 py-0.5 rounded bg-surface border border-borderSubtle text-gray-400 font-mono text-[11px]">S</kbd> to Skip
+    </p>
+    <p class="sm:hidden text-[11px] text-gray-500">
+      Fair rotation &middot; Each skill once per cycle
+    </p>
+  </footer>
+
+  <!-- ==================== MODAL 1: STATS ==================== -->
+  <div
+    id="stats-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="stats-modal-title"
+  >
+    <div class="w-full max-w-md bg-surface border border-borderSubtle rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-6 pt-5 pb-4 border-b border-borderSubtle flex items-center justify-between">
+        <h2 id="stats-modal-title" class="text-lg font-semibold text-white">Practice Stats</h2>
+        <button
+          type="button"
+          data-close-modal="stats-modal"
+          class="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-surfaceHover transition-colors cursor-pointer"
+          aria-label="Close stats"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="px-6 pt-4">
+        <div class="grid grid-cols-2 p-1 rounded-xl bg-canvas border border-borderSubtle">
+          <button
+            id="tab-month-btn"
+            type="button"
+            class="py-2 text-xs sm:text-sm font-medium rounded-lg bg-surface text-white shadow-xs transition-all cursor-pointer"
+          >
+            This Month
+          </button>
+          <button
+            id="tab-alltime-btn"
+            type="button"
+            class="py-2 text-xs sm:text-sm font-medium rounded-lg text-gray-400 hover:text-gray-200 transition-all cursor-pointer"
+          >
+            All Time
+          </button>
+        </div>
+        <div class="flex items-center justify-between mt-3 text-xs text-gray-400">
+          <span id="stats-period-label">Month</span>
+          <span id="stats-total-label" class="font-medium text-accentHover">0 sessions</span>
+        </div>
+      </div>
+
+      <!-- Stats List -->
+      <div id="stats-list-container" class="p-6 pt-3 overflow-y-auto flex-1 space-y-3.5">
+        <!-- Dynamically populated -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: EDIT SKILLS ==================== -->
+  <div
+    id="edit-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="edit-modal-title"
+  >
+    <div class="w-full max-w-md bg-surface border border-borderSubtle rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-6 pt-5 pb-4 border-b border-borderSubtle flex items-center justify-between">
+        <h2 id="edit-modal-title" class="text-lg font-semibold text-white">Edit Skills</h2>
+        <button
+          type="button"
+          data-close-modal="edit-modal"
+          class="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-surfaceHover transition-colors cursor-pointer"
+          aria-label="Close edit skills"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 flex-1 overflow-y-auto flex flex-col gap-3">
+        <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
+          Enter one skill per line. Blank lines and duplicates are ignored. Saving starts a fresh shuffled cycle.
+        </p>
+
+        <textarea
+          id="skills-textarea"
+          rows="11"
+          spellcheck="false"
+          placeholder="Chess (Yusupov)&#10;Drawing&#10;Japanese..."
+          class="w-full rounded-2xl bg-canvas border border-borderSubtle focus:border-accent focus:outline-none p-4 text-sm text-gray-100 leading-relaxed font-sans resize-y"
+        ></textarea>
+
+        <p id="edit-error-msg" class="hidden text-xs text-red-400 font-medium">
+          Please enter at least one skill.
+        </p>
+      </div>
+
+      <div class="px-6 py-4 border-t border-borderSubtle bg-canvas/50 flex items-center justify-between gap-3">
+        <button
+          id="restore-defaults-btn"
+          type="button"
+          class="px-3.5 py-2.5 rounded-xl text-xs font-medium text-gray-400 hover:text-gray-200 hover:bg-surfaceHover transition-colors cursor-pointer"
+        >
+          Restore Defaults
+        </button>
+
+        <div class="flex items-center gap-2.5">
+          <button
+            type="button"
+            data-close-modal="edit-modal"
+            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-surface hover:bg-surfaceHover text-gray-300 border border-borderSubtle transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            id="save-skills-btn"
+            type="button"
+            class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-accent hover:bg-accentHover text-white shadow-md shadow-accent/20 transition-colors cursor-pointer"
+          >
+            Save &amp; Reshuffle
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: RESET CYCLE CONFIRMATION ==================== -->
+  <div
+    id="reset-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="reset-modal-title"
+  >
+    <div class="w-full max-w-sm bg-surface border border-borderSubtle rounded-3xl shadow-2xl p-6">
+      <h2 id="reset-modal-title" class="text-lg font-semibold text-white">Reset Current Cycle?</h2>
+      <p class="text-sm text-gray-400 mt-2 leading-relaxed">
+        This will reshuffle all skills and start a fresh cycle from Skill 1. Your completed stats will remain untouched.
+      </p>
+
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button
+          type="button"
+          data-close-modal="reset-modal"
+          class="px-4 py-2.5 rounded-xl text-sm font-medium bg-canvas hover:bg-surfaceHover text-gray-300 border border-borderSubtle transition-colors cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          id="confirm-reset-btn"
+          type="button"
+          class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-accent hover:bg-accentHover text-white shadow-md shadow-accent/20 transition-colors cursor-pointer"
+        >
+          Reshuffle Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: INSTALL APP GUIDE ==================== -->
+  <div
+    id="install-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="install-modal-title"
+  >
+    <div class="w-full max-w-md bg-surface border border-borderSubtle rounded-3xl shadow-2xl p-6">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="install-modal-title" class="text-lg font-semibold text-white">Install Skill Rotation</h2>
+        <button
+          type="button"
+          data-close-modal="install-modal"
+          class="p-1.5 rounded-xl text-gray-400 hover:text-white hover:bg-surfaceHover transition-colors cursor-pointer"
+          aria-label="Close install guide"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="text-sm text-gray-400 leading-relaxed mb-4">
+        Install this app on your home screen or desktop for full-screen, offline access:
+      </p>
+
+      <div class="space-y-3 text-sm">
+        <div class="p-3.5 rounded-2xl bg-canvas border border-borderSubtle">
+          <div class="font-semibold text-accentHover mb-1">Android (Chrome)</div>
+          <p class="text-gray-300 text-xs leading-relaxed">
+            1. Tap the <strong class="text-white">⋮</strong> menu icon in the top-right corner.<br />
+            2. Tap <strong class="text-white">Add to Home screen</strong> or <strong class="text-white">Install app</strong>.
+          </p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-canvas border border-borderSubtle">
+          <div class="font-semibold text-accentHover mb-1">Desktop (Chrome / Edge)</div>
+          <p class="text-gray-300 text-xs leading-relaxed">
+            1. Click the <strong class="text-white">Install icon</strong> on the right side of the address bar.<br />
+            2. Or open <strong class="text-white">⋮ &rarr; Save and share &rarr; Install page as app</strong>.
+          </p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-canvas border border-borderSubtle">
+          <div class="font-semibold text-accentHover mb-1">iOS / iPadOS (Safari)</div>
+          <p class="text-gray-300 text-xs leading-relaxed">
+            1. Tap the <strong class="text-white">Share</strong> button at the bottom.<br />
+            2. Scroll down and tap <strong class="text-white">Add to Home Screen</strong>.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-5 flex justify-end">
+        <button
+          type="button"
+          data-close-modal="install-modal"
+          class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-accent hover:bg-accentHover text-white transition-colors cursor-pointer"
+        >
+          Got it
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Logic & PWA Setup -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================================
+       * 1. CONSTANTS & STORAGE KEYS
+       * ========================================================================= */
+      const STORAGE_KEYS = {
+        STATE: 'skillRotationState',
+        STATS: 'skillRotationStats',
+        SKILLS: 'skillRotationSkills'
+      };
+
+      const DEFAULT_SKILLS = [
+        'Chess (Yusupov)',
+        'Drawing',
+        'Japanese',
+        'Guitar',
+        'Harmonica',
+        'Reading',
+        'French',
+        'App building',
+        'TV Series',
+        'Gaming'
+      ];
+
+      /* =========================================================================
+       * 2. PWA INLINE MANIFEST, SVG ICONS & SERVICE WORKER
+       * ========================================================================= */
+      function setupPWA() {
+        // Generate crisp emerald/dark SVG icon for 192x192 and 512x512
+        const createSvgIcon = (size) => {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512">
+            <rect width="512" height="512" rx="112" fill="#0d1117"/>
+            <rect x="24" y="24" width="464" height="464" rx="96" fill="#161b22" stroke="#2ea043" stroke-width="16"/>
+            <g transform="translate(116, 116) scale(11.666)">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" fill="none" stroke="#3fb950" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M21 3v5h-5" fill="none" stroke="#3fb950" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </svg>`;
+          return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        };
+
+        const icon192 = createSvgIcon(192);
+        const icon512 = createSvgIcon(512);
+
+        // Set Apple Touch Icon
+        const appleIconLink = document.getElementById('apple-icon-link');
+        if (appleIconLink) {
+          appleIconLink.href = icon192;
+        }
+
+        // Build inline Web App Manifest
+        const manifest = {
+          name: 'Skill Rotation',
+          short_name: 'SkillRotate',
+          description: 'Randomized, fair rotation through your personal skills and hobbies.',
+          start_url: window.location.href,
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait-primary',
+          background_color: '#0d1117',
+          theme_color: '#0d1117',
+          icons: [
+            {
+              src: icon192,
+              sizes: '192x192',
+              type: 'image/svg+xml',
+              purpose: 'any maskable'
+            },
+            {
+              src: icon512,
+              sizes: '512x512',
+              type: 'image/svg+xml',
+              purpose: 'any maskable'
+            }
+          ]
+        };
+
+        try {
+          const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          const manifestUrl = URL.createObjectURL(manifestBlob);
+          const manifestLink = document.getElementById('manifest-link');
+          if (manifestLink) {
+            manifestLink.href = manifestUrl;
+          }
+        } catch (err) {
+          // Fallback to data URI if Blob URL fails in restricted contexts
+          const manifestDataUri = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+          const manifestLink = document.getElementById('manifest-link');
+          if (manifestLink) {
+            manifestLink.href = manifestDataUri;
+          }
+        }
+
+        // Register inline Service Worker for PWA installability & offline shell caching
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
+          const swCode = `
+            const CACHE_NAME = 'skill-rotation-v1';
+            self.addEventListener('install', (event) => {
+              self.skipWaiting();
+            });
+            self.addEventListener('activate', (event) => {
+              event.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', (event) => {
+              if (event.request.method !== 'GET') return;
+              event.respondWith(
+                caches.open(CACHE_NAME).then(async (cache) => {
+                  try {
+                    const networkResponse = await fetch(event.request);
+                    if (networkResponse && networkResponse.status === 200) {
+                      cache.put(event.request, networkResponse.clone());
+                    }
+                    return networkResponse;
+                  } catch (err) {
+                    const cachedResponse = await cache.match(event.request);
+                    return cachedResponse || Response.error();
+                  }
+                })
+              );
+            });
+          `;
+          try {
+            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(swBlob);
+            navigator.serviceWorker.register(swUrl).catch(() => {
+              // Silently ignore if hosted in a sandboxed iframe where SW is restricted
+            });
+          } catch (e) {
+            // Ignore in restricted preview environments
+          }
+        }
+      }
+
+      /* =========================================================================
+       * 3. CORE ALGORITHMS & HELPERS
+       * ========================================================================= */
+      // Fisher-Yates unbiased shuffle
+      function fisherYatesShuffle(array) {
+        const arr = array.slice();
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const temp = arr[i];
+          arr[i] = arr[j];
+          arr[j] = temp;
+        }
+        return arr;
+      }
+
+      // Current month key formatted as "YYYY-MM"
+      function getCurrentMonthKey() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        return `${year}-${month}`;
+      }
+
+      // Human-readable current month label (e.g., "December 2026")
+      function getFormattedMonthLabel() {
+        const now = new Date();
+        return now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      }
+
+      // Check if two arrays contain the exact same set of skills
+      function arraysMatchAsSet(arrA, arrB) {
+        if (!Array.isArray(arrA) || !Array.isArray(arrB)) return false;
+        if (arrA.length !== arrB.length) return false;
+        const setA = new Set(arrA);
+        if (setA.size !== arrB.length) return false;
+        for (const item of arrB) {
+          if (!setA.has(item)) return false;
+        }
+        return true;
+      }
+
+      // HTML escaping for safe DOM rendering
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      /* =========================================================================
+       * 4. STATE MANAGEMENT & PERSISTENCE
+       * ========================================================================= */
+      let skills = [];
+      let state = {
+        cycle: [],
+        index: 0,
+        cycleNum: 1
+      };
+      let stats = {};
+      let activeStatsTab = 'month'; // 'month' | 'alltime'
+      let deferredInstallPrompt = null;
+      let toastTimeout = null;
+
+      function loadSkills() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.SKILLS);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              return parsed;
+            }
+          }
+        } catch (err) {
+          console.error('Failed to parse saved skills:', err);
+        }
+        // First run: persist defaults
+        saveSkills(DEFAULT_SKILLS);
+        return DEFAULT_SKILLS.slice();
+      }
+
+      function saveSkills(newSkills) {
+        skills = newSkills.slice();
+        try {
+          localStorage.setItem(STORAGE_KEYS.SKILLS, JSON.stringify(skills));
+        } catch (err) {
+          console.error('Failed to save skills:', err);
+        }
+      }
+
+      function loadStats() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.STATS);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              return parsed;
+            }
+          }
+        } catch (err) {
+          console.error('Failed to parse stats:', err);
+        }
+        return {};
+      }
+
+      function saveStats() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(stats));
+        } catch (err) {
+          console.error('Failed to save stats:', err);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(state));
+        } catch (err) {
+          console.error('Failed to save rotation state:', err);
+        }
+      }
+
+      function createFreshState(cycleNumber = 1) {
+        return {
+          cycle: fisherYatesShuffle(skills),
+          index: 0,
+          cycleNum: cycleNumber
+        };
+      }
+
+      function loadAndValidateState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.STATE);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (
+              parsed &&
+              Array.isArray(parsed.cycle) &&
+              typeof parsed.index === 'number' &&
+              typeof parsed.cycleNum === 'number' &&
+              parsed.index >= 0 &&
+              parsed.index < parsed.cycle.length &&
+              arraysMatchAsSet(parsed.cycle, skills)
+            ) {
+              return {
+                cycle: parsed.cycle,
+                index: parsed.index,
+                cycleNum: parsed.cycleNum
+              };
+            }
+          }
+        } catch (err) {
+          console.error('Failed to load rotation state:', err);
+        }
+        const fresh = createFreshState(1);
+        state = fresh;
+        saveState();
+        return fresh;
+      }
+
+      /* =========================================================================
+       * 5. DOM REFERENCES
+       * ========================================================================= */
+      const progressLabelEl = document.getElementById('progress-label');
+      const cycleProgressBarEl = document.getElementById('cycle-progress-bar');
+      const skillCardEl = document.getElementById('skill-card');
+      const currentSkillNameEl = document.getElementById('current-skill-name');
+      const skillMonthCountEl = document.getElementById('skill-month-count');
+      const doneBtn = document.getElementById('done-btn');
+      const skipBtn = document.getElementById('skip-btn');
+      const toastTextEl = document.getElementById('toast-text');
+
+      // Modals
+      const statsModal = document.getElementById('stats-modal');
+      const editModal = document.getElementById('edit-modal');
+      const resetModal = document.getElementById('reset-modal');
+      const installModal = document.getElementById('install-modal');
+
+      // Stats Elements
+      const tabMonthBtn = document.getElementById('tab-month-btn');
+      const tabAllTimeBtn = document.getElementById('tab-alltime-btn');
+      const statsPeriodLabel = document.getElementById('stats-period-label');
+      const statsTotalLabel = document.getElementById('stats-total-label');
+      const statsListContainer = document.getElementById('stats-list-container');
+
+      // Edit Skills Elements
+      const skillsTextarea = document.getElementById('skills-textarea');
+      const editErrorMsg = document.getElementById('edit-error-msg');
+      const saveSkillsBtn = document.getElementById('save-skills-btn');
+      const restoreDefaultsBtn = document.getElementById('restore-defaults-btn');
+
+      // Install Button
+      const installBtn = document.getElementById('install-btn');
+
+      /* =========================================================================
+       * 6. UI RENDERING & FEEDBACK
+       * ========================================================================= */
+      function showToast(message) {
+        if (toastTimeout) {
+          clearTimeout(toastTimeout);
+        }
+        toastTextEl.textContent = message;
+        toastTextEl.classList.remove('opacity-0');
+        toastTextEl.classList.add('opacity-100');
+
+        toastTimeout = setTimeout(() => {
+          toastTextEl.classList.remove('opacity-100');
+          toastTextEl.classList.add('opacity-0');
+        }, 2600);
+      }
+
+      function animateCardTransition() {
+        skillCardEl.classList.remove('animate-skill-enter');
+        // Force reflow so animation restarts reliably
+        void skillCardEl.offsetWidth;
+        skillCardEl.classList.add('animate-skill-enter');
+      }
+
+      function renderMainUI(animate = false) {
+        const total = state.cycle.length;
+        const currentPos = state.index + 1;
+        const activeSkill = state.cycle[state.index] || '';
+
+        progressLabelEl.textContent = `Skill ${currentPos} of ${total} (Cycle ${state.cycleNum})`;
+
+        const progressPercent = total > 0 ? Math.round((currentPos / total) * 100) : 0;
+        cycleProgressBarEl.style.width = `${progressPercent}%`;
+
+        currentSkillNameEl.textContent = activeSkill;
+
+        // Show subtle monthly completion count for active skill
+        const monthKey = getCurrentMonthKey();
+        const monthData = stats[monthKey] || {};
+        const countThisMonth = monthData[activeSkill] || 0;
+        skillMonthCountEl.textContent =
+          countThisMonth === 1
+            ? 'Completed 1 time this month'
+            : `Completed ${countThisMonth} times this month`;
+
+        // Visually indicate if Skip is unavailable (last skill of cycle)
+        const isLastInCycle = state.index >= total - 1;
+        if (isLastInCycle) {
+          skipBtn.classList.add('opacity-50');
+        } else {
+          skipBtn.classList.remove('opacity-50');
+        }
+
+        if (animate) {
+          animateCardTransition();
+        }
+      }
+
+      /* =========================================================================
+       * 7. CORE USER ACTIONS
+       * ========================================================================= */
+      // Complete current skill -> increment stats -> immediately advance (NO yoga screen)
+      function handleDone() {
+        const activeSkill = state.cycle[state.index];
+        if (!activeSkill) return;
+
+        // 1. Increment monthly stats
+        const monthKey = getCurrentMonthKey();
+        if (!stats[monthKey]) {
+          stats[monthKey] = {};
+        }
+        stats[monthKey][activeSkill] = (stats[monthKey][activeSkill] || 0) + 1;
+        saveStats();
+
+        // 2. Advance immediately to next skill or start a new shuffled cycle
+        if (state.index + 1 < state.cycle.length) {
+          state.index += 1;
+        } else {
+          const nextCycleNum = state.cycleNum + 1;
+          state = createFreshState(nextCycleNum);
+          showToast(`Cycle ${nextCycleNum} started — freshly shuffled!`);
+        }
+
+        saveState();
+        renderMainUI(true);
+      }
+
+      // Skip for today -> move current skill to a random LATER index in same cycle
+      function handleSkip() {
+        const total = state.cycle.length;
+        if (state.index >= total - 1) {
+          showToast('Final skill in this cycle — cannot skip later');
+          return;
+        }
+
+        const skippedSkill = state.cycle[state.index];
+        // Remove from current index
+        state.cycle.splice(state.index, 1);
+
+        // Pick a random index strictly later than the current position
+        // Since we spliced 1 item out, valid later indices are [state.index + 1 ... state.cycle.length]
+        const minInsertIdx = state.index + 1;
+        const maxInsertIdx = state.cycle.length;
+        const randomLaterIdx =
+          Math.floor(Math.random() * (maxInsertIdx - minInsertIdx + 1)) + minInsertIdx;
+
+        state.cycle.splice(randomLaterIdx, 0, skippedSkill);
+        saveState();
+
+        const spotsLater = randomLaterIdx - state.index;
+        showToast(
+          spotsLater === 1
+            ? `Deferred "${skippedSkill}" by 1 spot`
+            : `Deferred "${skippedSkill}" by ${spotsLater} spots`
+        );
+        renderMainUI(true);
+      }
+
+      // Reset current cycle after confirmation
+      function handleConfirmReset() {
+        state = createFreshState(1);
+        saveState();
+        closeModal('reset-modal');
+        showToast('Cycle reset and reshuffled');
+        renderMainUI(true);
+      }
+
+      /* =========================================================================
+       * 8. STATS MODAL RENDERING
+       * ========================================================================= */
+      function renderStatsModal() {
+        // Update tab button styling
+        if (activeStatsTab === 'month') {
+          tabMonthBtn.className =
+            'py-2 text-xs sm:text-sm font-medium rounded-lg bg-surface text-white shadow-xs transition-all cursor-pointer';
+          tabAllTimeBtn.className =
+            'py-2 text-xs sm:text-sm font-medium rounded-lg text-gray-400 hover:text-gray-200 transition-all cursor-pointer';
+          statsPeriodLabel.textContent = getFormattedMonthLabel();
+        } else {
+          tabAllTimeBtn.className =
+            'py-2 text-xs sm:text-sm font-medium rounded-lg bg-surface text-white shadow-xs transition-all cursor-pointer';
+          tabMonthBtn.className =
+            'py-2 text-xs sm:text-sm font-medium rounded-lg text-gray-400 hover:text-gray-200 transition-all cursor-pointer';
+          statsPeriodLabel.textContent = 'All Recorded Months';
+        }
+
+        // Aggregate counts
+        const aggregated = {};
+        // Seed active skills with 0 so every current skill shows up cleanly
+        for (const s of skills) {
+          aggregated[s] = 0;
+        }
+
+        if (activeStatsTab === 'month') {
+          const currentMonthData = stats[getCurrentMonthKey()] || {};
+          for (const [skillName, count] of Object.entries(currentMonthData)) {
+            aggregated[skillName] = (aggregated[skillName] || 0) + count;
+          }
+        } else {
+          for (const monthObj of Object.values(stats)) {
+            if (monthObj && typeof monthObj === 'object') {
+              for (const [skillName, count] of Object.entries(monthObj)) {
+                aggregated[skillName] = (aggregated[skillName] || 0) + count;
+              }
+            }
+          }
+        }
+
+        // Convert to sorted array (highest count first, then alphabetical)
+        const entries = Object.entries(aggregated)
+          .filter(([name, count]) => skills.includes(name) || count > 0)
+          .sort((a, b) => {
+            if (b[1] !== a[1]) return b[1] - a[1];
+            return a[0].localeCompare(b[0]);
+          });
+
+        const totalSessions = entries.reduce((sum, [, count]) => sum + count, 0);
+        const maxCount = entries.reduce((max, [, count]) => Math.max(max, count), 0);
+
+        statsTotalLabel.textContent =
+          totalSessions === 1 ? '1 session' : `${totalSessions} sessions`;
+
+        if (entries.length === 0) {
+          statsListContainer.innerHTML =
+            '<p class="text-sm text-gray-400 text-center py-8">No sessions recorded yet.</p>';
+          return;
+        }
+
+        statsListContainer.innerHTML = entries
+          .map(([skillName, count]) => {
+            const barWidth = maxCount > 0 ? Math.round((count / maxCount) * 100) : 0;
+            const isArchived = !skills.includes(skillName);
+            return `
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs sm:text-sm">
+                  <span class="font-medium text-gray-200 truncate pr-3">
+                    ${escapeHtml(skillName)}
+                    ${isArchived ? '<span class="text-[10px] text-gray-500 ml-1">(archived)</span>' : ''}
+                  </span>
+                  <span class="font-semibold text-gray-300 tabular-nums shrink-0">${count}</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-canvas overflow-hidden border border-borderSubtle/60">
+                  <div
+                    class="h-full rounded-full ${count > 0 ? 'bg-accent' : 'bg-transparent'} transition-all duration-300"
+                    style="width: ${barWidth}%"
+                  ></div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      /* =========================================================================
+       * 9. EDIT SKILLS MODAL LOGIC
+       * ========================================================================= */
+      function openEditModal() {
+        editErrorMsg.classList.add('hidden');
+        skillsTextarea.value = skills.join('\n');
+        openModal('edit-modal');
+        setTimeout(() => skillsTextarea.focus(), 50);
+      }
+
+      function handleSaveSkills() {
+        const lines = skillsTextarea.value.split(/\r?\n/);
+        const seen = new Set();
+        const cleaned = [];
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (trimmed.length > 0 && !seen.has(trimmed)) {
+            seen.add(trimmed);
+            cleaned.push(trimmed);
+          }
+        }
+
+        if (cleaned.length === 0) {
+          editErrorMsg.classList.remove('hidden');
+          return;
+        }
+
+        saveSkills(cleaned);
+        state = createFreshState(1);
+        saveState();
+
+        closeModal('edit-modal');
+        showToast(`Saved ${cleaned.length} skills — new cycle started`);
+        renderMainUI(true);
+      }
+
+      /* =========================================================================
+       * 10. MODAL HELPERS & PWA INSTALL PROMPT
+       * ========================================================================= */
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      function isAnyModalOpen() {
+        return (
+          !statsModal.classList.contains('hidden') ||
+          !editModal.classList.contains('hidden') ||
+          !resetModal.classList.contains('hidden') ||
+          !installModal.classList.contains('hidden')
+        );
+      }
+
+      function setupInstallHandlers() {
+        // Show install button unless already running in standalone installed mode
+        const isStandalone =
+          window.matchMedia('(display-mode: standalone)').matches ||
+          window.navigator.standalone === true;
+
+        if (!isStandalone) {
+          installBtn.classList.remove('hidden');
+          installBtn.classList.add('inline-flex');
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          installBtn.classList.remove('hidden');
+          installBtn.classList.add('inline-flex');
+        });
+
+        window.addEventListener('appinstalled', () => {
+          deferredInstallPrompt = null;
+          installBtn.classList.add('hidden');
+          installBtn.classList.remove('inline-flex');
+          showToast('Skill Rotation installed!');
+        });
+
+        installBtn.addEventListener('click', async () => {
+          if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            const choiceResult = await deferredInstallPrompt.userChoice;
+            if (choiceResult && choiceResult.outcome === 'accepted') {
+              deferredInstallPrompt = null;
+            }
+          } else {
+            openModal('install-modal');
+          }
+        });
+      }
+
+      /* =========================================================================
+       * 11. EVENT LISTENERS & BOOTSTRAP
+       * ========================================================================= */
+      function bindEvents() {
+        doneBtn.addEventListener('click', handleDone);
+        skipBtn.addEventListener('click', handleSkip);
+
+        document.getElementById('open-stats-btn').addEventListener('click', () => {
+          renderStatsModal();
+          openModal('stats-modal');
+        });
+
+        document.getElementById('open-edit-btn').addEventListener('click', openEditModal);
+
+        document.getElementById('open-reset-btn').addEventListener('click', () => {
+          openModal('reset-modal');
+        });
+
+        document.getElementById('confirm-reset-btn').addEventListener('click', handleConfirmReset);
+
+        tabMonthBtn.addEventListener('click', () => {
+          activeStatsTab = 'month';
+          renderStatsModal();
+        });
+
+        tabAllTimeBtn.addEventListener('click', () => {
+          activeStatsTab = 'alltime';
+          renderStatsModal();
+        });
+
+        saveSkillsBtn.addEventListener('click', handleSaveSkills);
+
+        restoreDefaultsBtn.addEventListener('click', () => {
+          skillsTextarea.value = DEFAULT_SKILLS.join('\n');
+          editErrorMsg.classList.add('hidden');
+        });
+
+        // Close modal buttons & backdrop clicks
+        document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            closeModal(btn.getAttribute('data-close-modal'));
+          });
+        });
+
+        [statsModal, editModal, resetModal, installModal].forEach((modalEl) => {
+          modalEl.addEventListener('click', (e) => {
+            if (e.target === modalEl) {
+              closeModal(modalEl.id);
+            }
+          });
+        });
+
+        // Keyboard shortcuts for desktop ergonomics
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeModal('stats-modal');
+            closeModal('edit-modal');
+            closeModal('reset-modal');
+            closeModal('install-modal');
+            return;
+          }
+
+          if (isAnyModalOpen()) return;
+          if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
+
+          if (e.key === 'Enter' || e.key === ' ') {
+            // Avoid double-trigger if a button already has focus
+            if (document.activeElement && document.activeElement.tagName === 'BUTTON') return;
+            e.preventDefault();
+            handleDone();
+          } else if (e.key === 's' || e.key === 'S') {
+            e.preventDefault();
+            handleSkip();
+          }
+        });
+      }
+
+      // Initialize application
+      setupPWA();
+      skills = loadSkills();
+      stats = loadStats();
+      state = loadAndValidateState();
+      bindEvents();
+      setupInstallHandlers();
+      renderMainUI(false);
+    })();
+  </script>
+</body>
+</html>
